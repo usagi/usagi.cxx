@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
-#include <iostream>
+#include <cstddef>
+#include <ostream>
 
 namespace usagi
 {

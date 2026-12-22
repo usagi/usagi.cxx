@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cstdint>
+#include <cstddef>
 
-#ifndef OFFSETOF
+#ifndef ELEMENTSOF
   /// @def ELEMENTSOF( TYPE, ELEMENT )
   /// @brief ある型の連続領域により構成される型に含まれるある型の要素数を取得
   /// @param TYPE ある型の連続領域により構成される型

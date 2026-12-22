@@ -34,8 +34,6 @@
 
 #pragma once
 
-#include <iostream>
-#include <cstdint>
 #include <type_traits>
 #include <bitset>
 #include <sstream>
@@ -46,15 +44,10 @@ namespace usagi
   {
     namespace detail
     {
-      template < typename T > struct _underlying_type{ using type = typename std::underlying_type<T>::type; };
-      template < > struct _underlying_type< std::uint8_t  >{ using type = std::uint8_t ; };
-      template < > struct _underlying_type< std::uint16_t >{ using type = std::uint16_t; };
-      template < > struct _underlying_type< std::uint32_t >{ using type = std::uint32_t; };
-      template < > struct _underlying_type< std::uint64_t >{ using type = std::uint64_t; };
-      template < > struct _underlying_type< std::int8_t   >{ using type = std::int8_t  ; };
-      template < > struct _underlying_type< std::int16_t  >{ using type = std::int16_t ; };
-      template < > struct _underlying_type< std::int32_t  >{ using type = std::int32_t ; };
-      template < > struct _underlying_type< std::int64_t  >{ using type = std::int64_t ; };
+      template < typename T, bool IS_ENUM = std::is_enum_v< T > >
+      struct underlying_type { using type = std::underlying_type_t< T >; };
+      template < typename T >
+      struct underlying_type< T, false > { using type = T; };
     }
     
     /// @brief  useful and easy for use flag management wrapper class
@@ -64,14 +57,14 @@ namespace usagi
     {
       T value = static_cast< T >( 0 );
       
-      using underlying_type = typename _underlying_type< T >::type;
+      using underlying_type = typename detail::underlying_type< T >::type;
       
       static constexpr auto size = sizeof( T );
       static constexpr auto bits_of_byte = 8u;
       
       static inline auto _underlying_value( const T v ) { return static_cast< underlying_type >( v ); }
       
-      flag_object( const underlying_type v = 0 ) : value( static_cast< T >( v ) ) {  }
+      wrapper( const underlying_type v = 0 ) : value( static_cast< T >( v ) ) {  }
       
       auto underlying_value() const { return _underlying_value( value ); }
       

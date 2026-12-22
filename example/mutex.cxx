@@ -1,4 +1,5 @@
 #include <usagi/mutex.hxx>
+#include <atomic>
 #include <iostream>
 #include <thread>
 #include <memory>
@@ -11,7 +12,7 @@ struct values_type
 
 auto main() -> int
 {
-  auto to_exit = std::make_shared< bool >( false );
+  auto to_exit = std::make_shared< std::atomic< bool > >( false );
   auto values = std::make_shared< values_type >();
   auto read_write_mutex = std::make_shared< usagi::mutex::read_write_mutex_type >();
   

@@ -13,16 +13,17 @@ namespace usagi
     };
     
     constexpr auto compile_time =
-#if defined ( _MSC_VER )
+// ICC は _MSC_VER や __GNUC__ も定義するため最初に判定する
+#if defined ( __INTEL_COMPILER ) || defined ( __ICC )
+      type::ICC
+#elif defined ( _MSC_VER )
       type::MSVC
 #elif defined ( __clang__ )
       type::CLANG
 #elif defined ( __GNUC__ )
       type::GCC
-#elif defined ( __ICC )
-      type::ICC
 #else
-      type::UNKOWN
+      type::UNKNOWN
 #endif
     ;
   }

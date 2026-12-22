@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <locale>
 #include <sstream>
 #include <iomanip>
 
@@ -15,14 +16,24 @@ namespace usagi
     {
       using value_type = typename T::value_type;
       
+      // ロケールや char の符号の有無に左右されないように、ASCII の範囲だけを見る
+      const auto is_alphabet_or_digit = []( const value_type c )
+      {
+        return ( c >= value_type( '0' ) and c <= value_type( '9' ) )
+            or ( c >= value_type( 'A' ) and c <= value_type( 'Z' ) )
+            or ( c >= value_type( 'a' ) and c <= value_type( 'z' ) )
+            ;
+      };
+      
       std::basic_ostringstream< value_type > escaped;
+      escaped.imbue( std::locale::classic() );
       escaped.fill( value_type( '0' ) );
       escaped << std::hex;
       
       for ( const auto c : in )
       {
         if
-        (    std::isalnum( c )
+        (    is_alphabet_or_digit( c )
           or c == value_type( '-' )
           or c == value_type( '_' )
           or c == value_type( '.' )

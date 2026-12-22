@@ -1,16 +1,61 @@
-cmake_minimum_required(VERSION 3.2)
+cmake_minimum_required( VERSION 3.15...4.2 )
 
-project(usagi)
+project( usagi LANGUAGES CXX )
 
-install(DIRECTORY include/usagi DESTINATION include)
+if( CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR )
+  set( USAGI_IS_TOP_LEVEL ON )
+else()
+  set( USAGI_IS_TOP_LEVEL OFF )
+endif()
 
-option(EXAMPLES off)
+option( EXAMPLES                   "標準ライブラリーだけで動く例をビルドする" OFF )
+option( EXAMPLES_WITH_DEPENDENCIES "Boost, picojson, LibreSSL を使う例をビルドする ( 2017 年当時の設定のまま、未更新 )" OFF )
+option( USAGI_BUILD_TESTS          "テストをビルドする" ${USAGI_IS_TOP_LEVEL} )
 
-set( CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib )
-set( CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib )
-set( CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin )
+# ヘッダーオンリーのライブラリー
+# 使う側: target_link_libraries( your_target PRIVATE usagi::usagi )
+include( GNUInstallDirs )
 
-if ( EXAMPLES )
+add_library( usagi INTERFACE )
+add_library( usagi::usagi ALIAS usagi )
+target_compile_features( usagi INTERFACE cxx_std_17 )
+target_include_directories( usagi INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+
+install( DIRECTORY include/usagi DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} )
+install( TARGETS usagi EXPORT usagi-config )
+install( EXPORT usagi-config NAMESPACE usagi:: DESTINATION ${CMAKE_INSTALL_DATADIR}/usagi/cmake )
+
+if( MSVC )
+  set( USAGI_DEVELOPMENT_FLAGS /utf-8 /W4 /permissive- /EHsc )
+else()
+  set( USAGI_DEVELOPMENT_FLAGS -Wall -Wextra )
+endif()
+
+if( EXAMPLES OR USAGI_BUILD_TESTS )
+  find_package( Threads REQUIRED )
+endif()
+
+if( EXAMPLES )
+  foreach( name IN ITEMS easy_logger mutex wake_ptr )
+    add_executable( example_${name} example/${name}.cxx )
+    target_link_libraries( example_${name} PRIVATE usagi::usagi Threads::Threads )
+    target_compile_options( example_${name} PRIVATE ${USAGI_DEVELOPMENT_FLAGS} )
+  endforeach()
+endif()
+
+if( USAGI_BUILD_TESTS )
+  enable_testing()
+  add_subdirectory( tests )
+endif()
+
+if( EXAMPLES_WITH_DEPENDENCIES )
+  set( CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib )
+  set( CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib )
+  set( CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin )
+  
   include( cmake/flags.c++.std.cmake )
   
   include_directories( include )
@@ -20,15 +65,7 @@ if ( EXAMPLES )
   
   find_package( Boost REQUIRED COMPONENTS coroutine context timer filesystem system )
   
-  add_executable( easy_logger           example/easy_logger.cxx )
-  
-  add_executable( mutex                 example/mutex.cxx )
-  find_package( Threads REQUIRED )
-  target_link_libraries( mutex ${CMAKE_THREAD_LIBS_INIT} )
-  
   add_executable( circular_tile         example/circular_tile.cxx )
-  
-  add_executable( wake_ptr              example/wake_ptr.cxx )
   
   add_executable( yieldable_task_system example/yieldable_task_system.cxx )
   include_directories( ${Boost_INCLUDE_DIRS} )

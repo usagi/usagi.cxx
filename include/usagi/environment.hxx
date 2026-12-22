@@ -1,5 +1,9 @@
 #pragma once
 
+#ifdef __APPLE__
+  #include <TargetConditionals.h>
+#endif
+
 namespace usagi
 {
   namespace environment
@@ -15,12 +19,14 @@ namespace usagi
     
     constexpr auto compile_time =
 #if defined ( __APPLE__ )
-  #if defined ( TARGET_OS_IPHONE )
+  #if TARGET_OS_IPHONE
       type::APPLE_IPHONE
   #elif TARGET_OS_MAC
       type::APPLE_OSX
+  #else
+      type::UNKNOWN
   #endif
-#elif defined ( _WIN32_ )
+#elif defined ( _WIN32 )
       type::WINDOWS
 #elif defined ( __linux__ )
       type::LINUX

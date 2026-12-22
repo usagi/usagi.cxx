@@ -34,7 +34,7 @@
 #endif
 
 #ifndef USAGI_LOG_EASY_LOGGER_GET_FUNCTION
-  #if defined( __Clang__ ) || defined( __GNUC__ )
+  #if defined( __clang__ ) || defined( __GNUC__ )
     #define USAGI_LOG_EASY_LOGGER_GET_FUNCTION __PRETTY_FUNCTION__
   #else
     #define USAGI_LOG_EASY_LOGGER_GET_FUNCTION __func__
@@ -106,9 +106,22 @@
   #define USAGI_LOG_EASY_LOGGER_FLUSH ::std::flush
 #endif
 
-#include <string>
-#include <iostream>
+// ロガー自身の例外を報告するときの関数名
+#if defined( __clang__ ) || defined( __GNUC__ )
+  #define USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION __PRETTY_FUNCTION__
+#elif defined( _MSC_VER )
+  #define USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION __FUNCSIG__
+#else
+  #define USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION __func__
+#endif
+
+#include <cstddef>
+#include <exception>
 #include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <utility>
 
 namespace usagi::log::easy_logger
 {
@@ -133,9 +146,9 @@ namespace usagi::log::easy_logger
 #else
   
 #ifdef USE_USAGI_LOG_EASY_LOGGER_BOOST_CPU_TIMER
-  boost::timer::cpu_timer global_timer;
+  inline boost::timer::cpu_timer global_timer;
 #else
-  const auto global_start_time = USAGI_LOG_EASY_LOGGER_CLOCK_TYPE::now();
+  inline const auto global_start_time = USAGI_LOG_EASY_LOGGER_CLOCK_TYPE::now();
 #endif
   
   struct log_intermediate
@@ -162,7 +175,7 @@ namespace usagi::log::easy_logger
     static constexpr auto log_time_width = 16;
     
     log_intermediate( log_intermediate&& a )
-      : buffer( move( a.buffer ) )
+      : buffer( std::move( a.buffer ) )
       , prefix( a.prefix )
       , suffix( a.suffix )
       , source( a.source )
@@ -189,9 +202,9 @@ namespace usagi::log::easy_logger
       try
       { return buffer << in; }
       catch ( const exception& e )
-      { return buffer << "<<<<<exception on " << __PRETTY_FUNCTION__ << " what=" << e.what() << ">>>>>"; }
+      { return buffer << "<<<<<exception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << " what=" << e.what() << ">>>>>"; }
       catch ( ... )
-      { return buffer << "<<<<<exception on " << __PRETTY_FUNCTION__ << " uknown>>>>>"; }
+      { return buffer << "<<<<<exception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << " unknown>>>>>"; }
     }
     
     ~log_intermediate() noexcept
@@ -220,9 +233,9 @@ namespace usagi::log::easy_logger
         USAGI_LOG_EASY_LOGGER_OUT << s.str() << USAGI_LOG_EASY_LOGGER_FLUSH;
       }
       catch ( const exception& e )
-      { cerr << "\n\n<<<<<\nexception on " << __PRETTY_FUNCTION__ << "\nwhat=" << e.what() << "\n>>>>>\n\n"; }
+      { cerr << "\n\n<<<<<\nexception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << "\nwhat=" << e.what() << "\n>>>>>\n\n"; }
       catch ( ... )
-      { cerr << "\n\n<<<<<\nexception on " << __PRETTY_FUNCTION__ << "\nunknown\n>>>>>\n\n"; }
+      { cerr << "\n\n<<<<<\nexception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << "\nunknown\n>>>>>\n\n"; }
     }
   };
 

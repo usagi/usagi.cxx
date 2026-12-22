@@ -16,7 +16,7 @@
     #undef WIN32_LEAN_AND_MEAN
   #endif
   #if defined(NOMINMAX) && defined(USAGI_ENVIRONMENT_SPECIAL_SUPPORT_NO_NOMINMAX)
-    #define NOMINMAX
+    #undef NOMINMAX
   #endif
 #endif
 #endif
