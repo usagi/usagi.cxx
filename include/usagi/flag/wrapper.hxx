@@ -26,7 +26,11 @@
 /// p +    d +    e -    f; // Eq.: y k; k = (    d |    e ) & ~    f;
 /// q +  Z_G +  Z_H -  Z_I; // Eq.: x l; l = (  Z_G |  Z_H ) & ~  Z_I;
 ///
-/// // 3. Get a raw flag value from a usagi::flag::wrapper object
+/// // 3. Test flags
+///
+/// o.has( x::a );
+///
+/// // 4. Get a raw flag value from a usagi::flag::wrapper object
 ///
 /// const auto raw_o = o.value;
 /// const auto raw_p = p.value;
@@ -34,47 +38,63 @@
 
 #pragma once
 
-#include <type_traits>
 #include <bitset>
-#include <sstream>
+#include <climits>
+#include <string>
+#include <type_traits>
 
-namespace usagi
+namespace usagi::flag
 {
-  namespace flag
+  namespace detail
   {
-    namespace detail
+    template < typename T, bool IS_ENUM = std::is_enum_v< T > >
+    struct underlying_type { using type = std::underlying_type_t< T >; };
+    template < typename T >
+    struct underlying_type< T, false > { using type = T; };
+  }
+  
+  /// @brief  useful and easy for use flag management wrapper class
+  /// @tparam T enum or integral flag type( `enum class`, `enum` `int` or etc. ).
+  template < typename T >
+    requires ( std::is_enum_v< T > or std::is_integral_v< T > )
+  struct wrapper
+  {
+    using underlying_type = typename detail::underlying_type< T >::type;
+    
+    T value = static_cast< T >( 0 );
+    
+    constexpr wrapper( const underlying_type v = 0 ) noexcept : value( static_cast< T >( v ) ) { }
+    
+    constexpr auto operator==( const wrapper& ) const noexcept -> bool = default;
+    
+    constexpr auto underlying_value() const noexcept { return static_cast< underlying_type >( value ); }
+    
+    /// @brief フラグを立てる。この値自身を変更する
+    constexpr auto operator+( const T f ) noexcept
+      -> wrapper&
     {
-      template < typename T, bool IS_ENUM = std::is_enum_v< T > >
-      struct underlying_type { using type = std::underlying_type_t< T >; };
-      template < typename T >
-      struct underlying_type< T, false > { using type = T; };
+      value = static_cast< T >( underlying_value() | static_cast< underlying_type >( f ) );
+      return *this;
     }
     
-    /// @brief  useful and easy for use flag management wrapper class
-    /// @tparam T enum or integral flag type( `enum class`, `enum` `int` or etc. ).
-    template < typename T >
-    struct wrapper
+    /// @brief フラグを下ろす。この値自身を変更する
+    constexpr auto operator-( const T f ) noexcept
+      -> wrapper&
     {
-      T value = static_cast< T >( 0 );
-      
-      using underlying_type = typename detail::underlying_type< T >::type;
-      
-      static constexpr auto size = sizeof( T );
-      static constexpr auto bits_of_byte = 8u;
-      
-      static inline auto _underlying_value( const T v ) { return static_cast< underlying_type >( v ); }
-      
-      wrapper( const underlying_type v = 0 ) : value( static_cast< T >( v ) ) {  }
-      
-      auto underlying_value() const { return _underlying_value( value ); }
-      
-      decltype(auto) operator+( const T f ){ value = static_cast< T >( _underlying_value( value ) |  _underlying_value( f ) ); return *this; }
-      decltype(auto) operator-( const T f ){ value = static_cast< T >( _underlying_value( value ) & ~_underlying_value( f ) ); return *this; }
-      
-      auto reset() { return value = static_cast< T >(  0 ); }
-      auto all()   { return value = static_cast< T >( -1 ); }
-      
-      auto to_string() const { std::stringstream s; s << static_cast< std::bitset< size * bits_of_byte > >( underlying_value() ); return s.str(); }
-    };
-  }
+      value = static_cast< T >( underlying_value() & ~static_cast< underlying_type >( f ) );
+      return *this;
+    }
+    
+    /// @brief f のビットがすべて立っているか
+    constexpr auto has( const T f ) const noexcept
+      -> bool
+    { return ( underlying_value() & static_cast< underlying_type >( f ) ) == static_cast< underlying_type >( f ); }
+    
+    constexpr auto reset() noexcept { return value = static_cast< T >( 0 ); }
+    constexpr auto all() noexcept   { return value = static_cast< T >( ~underlying_type( 0 ) ); }
+    
+    auto to_string() const
+      -> std::string
+    { return std::bitset< sizeof( T ) * CHAR_BIT >( static_cast< unsigned long long >( underlying_value() ) ).to_string(); }
+  };
 }

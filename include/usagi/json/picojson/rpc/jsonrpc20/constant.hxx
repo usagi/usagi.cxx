@@ -2,14 +2,14 @@
 
 namespace usagi::json::picojson::rpc::jsonrpc20
 {
-  static constexpr auto key_jsonrpc   = "jsonrpc";
-  static constexpr auto value_jsonrpc = "2.0";
-  static constexpr auto key_method    = "method";
-  static constexpr auto key_params    = "params";
-  static constexpr auto key_id        = "id";
-  static constexpr auto key_result    = "result";
-  static constexpr auto key_error     = "error";
-  static constexpr auto key_code      = "code";
-  static constexpr auto key_message   = "message";
-  static constexpr auto key_data      = "data";
+  inline constexpr auto key_jsonrpc   = "jsonrpc";
+  inline constexpr auto value_jsonrpc = "2.0";
+  inline constexpr auto key_method    = "method";
+  inline constexpr auto key_params    = "params";
+  inline constexpr auto key_id        = "id";
+  inline constexpr auto key_result    = "result";
+  inline constexpr auto key_error     = "error";
+  inline constexpr auto key_code      = "code";
+  inline constexpr auto key_message   = "message";
+  inline constexpr auto key_data      = "data";
 }

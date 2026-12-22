@@ -2,42 +2,37 @@
 
 #include "make_value.hxx"
 
+#include <string>
+#include <utility>
+
 namespace usagi::json::picojson
 {
   namespace detail
   {
-    template < typename T >
-    static inline decltype( auto ) emplace
-    ( object_type& o, const std::string& k, const T& v )
-    {
-      o.emplace( k, make_value( v ) );
-      return o;
-    }
+    inline auto emplace_all( object_type& ) -> void { }
     
-    static inline decltype( auto ) make_object_internal( object_type& o )
+    template < typename V, typename ... TAIL >
+    auto emplace_all( object_type& o, const std::string& k, V&& v, TAIL&& ... tail )
+      -> void
     {
-      return o;
-    }
-    
-    template < typename HEAD, typename ... TAIL >
-    static inline decltype( auto ) make_object_internal
-    ( object_type& o, const std::string& k, const HEAD& v, const TAIL& ... vs )
-    {
-      return make_object_internal( emplace( o, k, v ), vs ... );
+      o.emplace( k, make_value( std::forward< V >( v ) ) );
+      emplace_all( o, std::forward< TAIL >( tail ) ... );
     }
   }
   
+  /// @brief make_object( "a", 1, "b", true ) -> {"a":1,"b":true}
   template < typename ... TS >
-  static inline auto make_object( const TS& ... vs )
+  auto make_object( TS&& ... vs )
+    -> object_type
   {
+    static_assert( sizeof ... ( TS ) % 2 == 0, "make_object requires pairs of a key and a value" );
     object_type o;
-    return detail::make_object_internal( o, vs ... );
+    detail::emplace_all( o, std::forward< TS >( vs ) ... );
+    return o;
   }
   
   template < typename ... TS >
-  static inline auto make_object_value
-  ( const TS& ... vs )
-  {
-    return value_type( make_object( vs ... ) );
-  }
+  auto make_object_value( TS&& ... vs )
+    -> value_type
+  { return value_type( make_object( std::forward< TS >( vs ) ... ) ); }
 }

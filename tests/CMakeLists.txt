@@ -9,59 +9,38 @@ function( usagi_add_test name )
   add_test( NAME ${name} COMMAND test_${name} )
 endfunction()
 
-usagi_add_test( chrono chrono.cxx )
-usagi_add_test( flag flag.cxx )
-usagi_add_test( memory memory.cxx )
-usagi_add_test( misc misc.cxx )
+foreach( name IN ITEMS chrono container encoding env_fs_sync flag memory misc nd parity_with_usagi_rs task_system text )
+  usagi_add_test( ${name} ${name}.cxx )
+endforeach()
 usagi_add_test( easy_logger easy_logger.cxx easy_logger_another.cxx )
 usagi_add_test( easy_logger_disabled easy_logger_disabled.cxx )
 set_tests_properties( easy_logger_disabled PROPERTIES FAIL_REGULAR_EXPRESSION "." )
+set_tests_properties( env_fs_sync PROPERTIES ENVIRONMENT "USAGI_TEST_TEXT=  羊蹄山  ;USAGI_TEST_BLANK=   ;USAGI_TEST_BOOL= On " )
 
-# どのヘッダーも、それだけを読み込んでコンパイルできること
-set( standalone_headers
-  base64
-  chrono
-  chrono/calendar
-  chrono/default_clock
-  chrono/from_iso8601
-  chrono/time_zone_difference
-  chrono/to_string_iso8601
-  chrono/to_time_t
-  chrono/windows_query_performance_counter_clock
-  compiler
-  container/indices_2d
-  environment
-  environment_special_support
-  environment_special_support/ciso646
-  environment_special_support/emscripten
-  environment_special_support/use_math_defines
-  environment_special_support/windows
-  environment_special_support/winsock
-  flag
-  flag/wrapper
-  http/constant
-  iterator
-  log/easy_logger
-  math/circular_modulus
-  memory
-  memory/array_elementsof
-  memory/elementsof
-  memory/offsetof
-  memory/wake_ptr
-  mutex
-  mutex/read_write_mutex
-  url_encode
-)
-
+# どのヘッダーも、それだけを 2 回読み込んでコンパイルできること
+file( GLOB_RECURSE headers RELATIVE ${PROJECT_SOURCE_DIR}/include CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/include/*.hxx )
+set( standalone_dependencies )
+if( USAGI_BUILD_INTEGRATION_TESTS )
+  set( standalone_dependencies usagi_test_picojson usagi_test_imgui usagi_test_cereal usagi_test_glm )
+else()
+  list( FILTER headers EXCLUDE REGEX "^usagi/(json|imgui|cereal)" )
+endif()
 set( standalone_sources )
-foreach( header IN LISTS standalone_headers )
-  string( REPLACE "/" "_" name ${header} )
+foreach( header IN LISTS headers )
+  string( MAKE_C_IDENTIFIER ${header} name )
   set( source ${CMAKE_CURRENT_BINARY_DIR}/standalone/${name}.cxx )
-  # 2 回読み込んでも問題ないことも確かめる
-  file( GENERATE OUTPUT ${source} CONTENT "#include <usagi/${header}.hxx>\n#include <usagi/${header}.hxx>\n" )
+  file( GENERATE OUTPUT ${source} CONTENT "#include \"${header}\"\n#include \"${header}\"\n" )
   list( APPEND standalone_sources ${source} )
 endforeach()
-
 add_library( test_standalone_headers OBJECT ${standalone_sources} )
-target_link_libraries( test_standalone_headers PRIVATE usagi::usagi )
+target_link_libraries( test_standalone_headers PRIVATE usagi::usagi ${standalone_dependencies} )
 target_compile_options( test_standalone_headers PRIVATE ${USAGI_DEVELOPMENT_FLAGS} )
+
+if( USAGI_BUILD_INTEGRATION_TESTS )
+  usagi_add_test( picojson picojson.cxx )
+  target_link_libraries( test_picojson PRIVATE usagi_test_picojson )
+  usagi_add_test( imgui imgui.cxx )
+  target_link_libraries( test_imgui PRIVATE usagi_test_imgui )
+  usagi_add_test( cereal_glm cereal_glm.cxx )
+  target_link_libraries( test_cereal_glm PRIVATE usagi_test_cereal usagi_test_glm )
+endif()

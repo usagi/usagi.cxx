@@ -21,11 +21,14 @@ auto main() -> int
   CHECK_EQ( OFFSETOF( pod, b ), sizeof( int ) );
   (void)xs;
 
-  const auto s = std::make_shared< std::vector< int > >();
+  auto s = std::make_shared< std::vector< int > >();
   usagi::memory::wake_ptr< std::vector< int > > w = s;
   w->push_back( 123 );
   CHECK_EQ( ( *w )[ 0 ], 123 );
   CHECK_EQ( s.use_count(), 1L );
+  s.reset();
+  CHECK_THROWS( w->size() );
+  CHECK_THROWS( *w );
 
   return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

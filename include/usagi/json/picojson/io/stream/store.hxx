@@ -2,10 +2,11 @@
 
 #include "../../type.hxx"
 
+#include <iterator>
+
 namespace usagi::json::picojson::io::stream
 {
-  static inline auto store( const value_type& v, std::ostream_iterator< char > out )
-  {
-    v.serialize( out );
-  }
+  inline auto store( const value_type& v, const std::ostream_iterator< char > out )
+    -> void
+  { v.serialize( out ); }
 }

@@ -1,5 +1,6 @@
 #include <usagi/json/picojson/rpc/jsonrpc20.hxx>
 
+#include <iostream>
 #include <memory>
 
 auto main() -> int

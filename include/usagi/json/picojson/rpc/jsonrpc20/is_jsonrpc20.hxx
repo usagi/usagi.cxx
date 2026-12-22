@@ -1,28 +1,18 @@
 #pragma once
 
 #include "constant.hxx"
+#include "../../type.hxx"
 
 namespace usagi::json::picojson::rpc::jsonrpc20
 {
-  
-  static inline auto is_jsonrpc20
-  ( const object_type& request
-  ) noexcept -> bool
+  inline auto is_jsonrpc20( const object_type& request )
+    -> bool
   {
-    try
-    { return request.at( key_jsonrpc ).get< std::string >() == value_jsonrpc; }
-    catch ( ... )
-    { return false; }
+    const auto i = request.find( key_jsonrpc );
+    return i != request.cend() and i->second.is< string_type >() and i->second.get< string_type >() == value_jsonrpc;
   }
   
-  static inline auto is_jsonrpc20
-  ( const value_type& request
-  ) noexcept -> bool
-  {
-    try
-    { return is_jsonrpc20( request.get< object_type >() ); }
-    catch ( ... )
-    { return false; }
-  }
-  
+  inline auto is_jsonrpc20( const value_type& request )
+    -> bool
+  { return request.is< object_type >() and is_jsonrpc20( request.get< object_type >() ); }
 }

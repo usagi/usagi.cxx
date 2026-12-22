@@ -1,114 +1,131 @@
+/// @file
+/// @brief Base64 ( RFC 4648 )
 #pragma once
 
-#include <string>
-#include <cctype>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 
-namespace usagi
+namespace usagi::base64
 {
-  namespace base64
+  enum class alphabet_type
+  { standard ///< "+/" を使い、'=' で埋める
+  , url_safe ///< "-_" を使い、'=' で埋めない
+  };
+  
+  /// @brief 復号できなかった位置
+  struct decode_error
   {
-    // ref: http://www.cplusplus.com/forum/beginner/51572/
-    
-    static const std::string base64_chars = 
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-      "abcdefghijklmnopqrstuvwxyz"
-      "0123456789+/"
-      ;
-      
-    static inline auto is_base64( unsigned char c ) -> bool
-    { return ( std::isalnum( c ) || ( c == '+' ) || ( c == '/') ); }
-    
-    static inline auto encode( const std::string& in )
-      -> std::string
+    std::size_t position;
+    constexpr auto operator==( const decode_error& ) const noexcept -> bool = default;
+  };
+  
+  namespace detail
+  {
+    constexpr auto get_characters( const alphabet_type a ) noexcept
+      -> std::string_view
     {
-      auto bytes_to_encode = reinterpret_cast< const std::uint8_t* >( in.data() );
-      auto in_length = in.size();
-      
-      std::string ret;
-      int i = 0;
-      int j = 0;
-      unsigned char char_array_3[3];
-      unsigned char char_array_4[4];
-      
-      while ( in_length-- )
-      {
-        char_array_3[i++] = *(bytes_to_encode++);
-        if (i == 3) {
-          char_array_4[0] = (char_array_3[0] & 0xfc) >> 2;
-          char_array_4[1] = ((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4);
-          char_array_4[2] = ((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6);
-          char_array_4[3] = char_array_3[2] & 0x3f;
-          
-          for(i = 0; (i <4) ; i++)
-            ret += base64_chars[char_array_4[i]];
-          i = 0;
-        }
-      }
-      
-      if (i)
-      {
-        for(j = i; j < 3; j++)
-          char_array_3[j] = '\0';
-        
-        char_array_4[0] = (char_array_3[0] & 0xfc) >> 2;
-        char_array_4[1] = ((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4);
-        char_array_4[2] = ((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6);
-        char_array_4[3] = char_array_3[2] & 0x3f;
-        
-        for (j = 0; (j < i + 1); j++)
-          ret += base64_chars[char_array_4[j]];
-        
-        while((i++ < 3))
-          ret += '=';
-        
-      }
-      
-      return ret;
+      return a == alphabet_type::standard
+        ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        ;
     }
     
-    static inline auto decode( const std::string& encoded_string )
-      -> std::string
+    constexpr std::uint8_t invalid = 0xFF;
+    
+    constexpr auto make_table( const alphabet_type a ) noexcept
+      -> std::array< std::uint8_t, 256 >
     {
-      size_t in_len = encoded_string.size();
-      size_t i = 0;
-      size_t j = 0;
-      int in_ = 0;
-      unsigned char char_array_4[4], char_array_3[3];
-      std::string ret;
-      
-      while (in_len-- && ( encoded_string[in_] != '=') && is_base64(encoded_string[in_])) {
-        char_array_4[i++] = encoded_string[in_]; in_++;
-        if (i ==4) {
-          for (i = 0; i <4; i++)
-            char_array_4[i] = static_cast<unsigned char>(base64_chars.find(char_array_4[i]));
-          
-          char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
-          char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
-          char_array_3[2] = ((char_array_4[2] & 0x3) << 6) + char_array_4[3];
-          
-          for (i = 0; (i < 3); i++)
-            ret += char_array_3[i];
-          i = 0;
-        }
-      }
-      
-      if (i) {
-        for (j = i; j <4; j++)
-          char_array_4[j] = 0;
-        
-        for (j = 0; j <4; j++)
-          char_array_4[j] = static_cast<unsigned char>(base64_chars.find(char_array_4[j]));
-        
-        char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
-        char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
-        char_array_3[2] = ((char_array_4[2] & 0x3) << 6) + char_array_4[3];
-        
-        for (j = 0; (j < i - 1); j++) ret += char_array_3[j];
-      }
-      
-      return ret;
+      std::array< std::uint8_t, 256 > r{ };
+      r.fill( invalid );
+      const auto characters = get_characters( a );
+      for ( std::size_t n = 0; n < characters.size(); ++n )
+        r[ static_cast< unsigned char >( characters[ n ] ) ] = static_cast< std::uint8_t >( n );
+      return r;
     }
     
+    inline constexpr auto table_standard = make_table( alphabet_type::standard );
+    inline constexpr auto table_url_safe = make_table( alphabet_type::url_safe );
+  }
+  
+  constexpr auto encode( const std::string_view in, const alphabet_type alphabet = alphabet_type::standard )
+    -> std::string
+  {
+    const auto characters = detail::get_characters( alphabet );
+    std::string out;
+    out.reserve( ( in.size() + 2 ) / 3 * 4 );
+    
+    for ( std::size_t n = 0; n < in.size(); n += 3 )
+    {
+      const auto size = in.size() - n < 3 ? in.size() - n : std::size_t( 3 );
+      std::uint32_t bits = 0;
+      for ( std::size_t m = 0; m < 3; ++m )
+        bits = ( bits << 8 ) | ( m < size ? static_cast< unsigned char >( in[ n + m ] ) : 0u );
+      
+      for ( std::size_t m = 0; m < 4; ++m )
+        if ( m <= size )
+          out.push_back( characters[ ( bits >> ( 18 - 6 * m ) ) & 0x3F ] );
+        else if ( alphabet == alphabet_type::standard )
+          out.push_back( '=' );
+    }
+    
+    return out;
+  }
+  
+  inline auto encode( const std::span< const std::uint8_t > in, const alphabet_type alphabet = alphabet_type::standard )
+    -> std::string
+  { return encode( std::string_view( reinterpret_cast< const char* >( in.data() ), in.size() ), alphabet ); }
+  
+  /// @brief 復号する。末尾の '=' は省略してもよい
+  /// @note 字母に無い文字、途中で終わる入力、余りのビットが 0 でない入力は失敗とする
+  constexpr auto try_decode( const std::string_view in, const alphabet_type alphabet = alphabet_type::standard )
+    -> std::expected< std::string, decode_error >
+  {
+    const auto& table = alphabet == alphabet_type::standard ? detail::table_standard : detail::table_url_safe;
+    
+    auto body = in;
+    if ( in.size() % 4 == 0 )
+      for ( auto n = 0; n < 2 and body.ends_with( '=' ); ++n )
+        body.remove_suffix( 1 );
+    
+    if ( body.size() % 4 == 1 )
+      return std::unexpected( decode_error{ body.size() } );
+    
+    std::string out;
+    out.reserve( body.size() / 4 * 3 + 2 );
+    std::uint32_t bits = 0;
+    auto bit_count = 0;
+    for ( std::size_t n = 0; n < body.size(); ++n )
+    {
+      const auto v = table[ static_cast< unsigned char >( body[ n ] ) ];
+      if ( v == detail::invalid )
+        return std::unexpected( decode_error{ n } );
+      bits = ( bits << 6 ) | v;
+      bit_count += 6;
+      if ( bit_count >= 8 )
+      {
+        bit_count -= 8;
+        out.push_back( static_cast< char >( static_cast< unsigned char >( bits >> bit_count ) ) );
+        bits &= ( 1u << bit_count ) - 1;
+      }
+    }
+    
+    if ( bits != 0 )
+      return std::unexpected( decode_error{ body.size() - 1 } );
+    return out;
+  }
+  
+  /// @exception std::invalid_argument 復号できない
+  constexpr auto decode( const std::string_view in, const alphabet_type alphabet = alphabet_type::standard )
+    -> std::string
+  {
+    if ( auto r = try_decode( in, alphabet ) )
+      return *std::move( r );
+    throw std::invalid_argument( "usagi::base64::decode: invalid input" );
   }
 }

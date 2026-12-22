@@ -6,11 +6,9 @@
 /// LOGW ... warn  レベルのログメッセージ出力（黄色）
 /// LOGE ... error レベルのログメッセージ出力（赤色）
 /// @note
-/// (a): USE_USAGI_LOG_EASY_LOGGER_BOOST_CPU_TIMER が定義されている場合、時間計測に boost::timer::cpu_timer を使用する（ boost.timer 関連のライブラリーのリンクが必要 ）
-/// (b): USE_USAGI_LOG_EASY_LOGGER_BOOST_CHRONO が定義されている場合、時間計測に boost::chrono::steady_clock を使用する ( boost.chrono 関連のライブラリーのリンクが必要)
-/// (c): USE_USAGI_LOG_EASY_LOGGER_STD_CHRONO が定義されている場合、時間計測に std::chrono::steady_clock を使用する（ 外部ライブラリーのリンクは不要だが、処理系によっては分解能が不足する ）
-/// (d): (a), (b), (c) の何れも定義されていない場合、時間計測に usagi::chrono::default_clock を使用する（ 外部ライブラリーは不要、windows処理系でもQueryPerformanceCounterを内部的に使用する ）
-/// (f): DISABLE_USAGI_LOG_EASY_LOGGER が定義されている場合、全てのログ出力は事実上無効になる。
+/// (a): 時間計測には既定で usagi::chrono::default_clock ( = std::chrono::steady_clock ) を使用する。USAGI_LOG_EASY_LOGGER_CLOCK_TYPE を事前に定義しておくと他の時計に置き換え可能。
+/// (b): 1 件のログは std::osyncstream で出力するため、複数のスレッドから同時に出力しても途中で混ざらない。
+/// (c): DISABLE_USAGI_LOG_EASY_LOGGER が定義されている場合、全てのログ出力は事実上無効になる。
 /// USAGI_LOG_EASY_LOGGER_GET_{ FUNCTION | FILE | LINE } を事前に定義しておくとユーザー定義の何かそういうものに置き換え可能。（ "" をユーザー定義すれば出力から消す事も可能。 ）
 /// USAGI_LOG_EASY_LOGGER_{INFO|DEBUG|WARN|ERROR}_PREFIX を事前に定義しておくと [ info ] 的な部分をユーザー定義に置き換え可能。（ "" をユーザー定義すれば出力から消す事も可能。 ）
 
@@ -81,21 +79,9 @@
 
 #endif
 
-#ifdef USE_USAGI_LOG_EASY_LOGGER_BOOST_CPU_TIMER
-  #include <boost/timer/timer.hpp>
-#else
-  #ifndef USAGI_LOG_EASY_LOGGER_CLOCK_TYPE
-    #ifdef USE_USAGI_LOG_EASY_LOGGER_BOOST_CHRONO
-      #include <boost/chrono.hpp>
-      #define USAGI_LOG_EASY_LOGGER_CLOCK_TYPE boost::chrono::steady_clock
-    #elif defined( USE_USAGI_LOG_EASY_LOGGER_STD_CHRONO )
-      #include <chrono>
-      #define USAGI_LOG_EASY_LOGGER_CLOCK_TYPE std::chrono::steady_clock
-    #else
-      #include "../chrono/default_clock.hxx"
-      #define USAGI_LOG_EASY_LOGGER_CLOCK_TYPE usagi::chrono::default_clock
-    #endif
-  #endif
+#ifndef USAGI_LOG_EASY_LOGGER_CLOCK_TYPE
+  #include "../chrono/default_clock.hxx"
+  #define USAGI_LOG_EASY_LOGGER_CLOCK_TYPE ::usagi::chrono::default_clock
 #endif
 
 #ifndef USAGI_LOG_EASY_LOGGER_OUT
@@ -106,84 +92,45 @@
   #define USAGI_LOG_EASY_LOGGER_FLUSH ::std::flush
 #endif
 
-// ロガー自身の例外を報告するときの関数名
-#if defined( __clang__ ) || defined( __GNUC__ )
-  #define USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION __PRETTY_FUNCTION__
-#elif defined( _MSC_VER )
-  #define USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION __FUNCSIG__
-#else
-  #define USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION __func__
-#endif
-
+#include <chrono>
 #include <cstddef>
 #include <exception>
-#include <iomanip>
+#include <format>
 #include <iostream>
+#include <source_location>
 #include <sstream>
-#include <string>
-#include <utility>
+#include <syncstream>
 
 namespace usagi::log::easy_logger
 {
-  using namespace std;
-
-#ifndef USE_USAGI_LOG_EASY_LOGGER_BOOST_CPU_TIMER
-  #ifdef USE_USAGI_LOG_EASY_LOGGER_BOOST_CHRONO
-    using namespace boost::chrono;
-  #else
-    using namespace std::chrono;
-  #endif
-#endif
-  
 #ifdef DISABLE_USAGI_LOG_EASY_LOGGER
   
   struct log_null
   {
     template < typename T >
-    decltype( auto ) operator<<( const T& ) { return *this; }
+    auto operator<<( const T& ) const noexcept -> const log_null& { return *this; }
   };
   
 #else
   
-#ifdef USE_USAGI_LOG_EASY_LOGGER_BOOST_CPU_TIMER
-  inline boost::timer::cpu_timer global_timer;
-#else
   inline const auto global_start_time = USAGI_LOG_EASY_LOGGER_CLOCK_TYPE::now();
-#endif
   
-  struct log_intermediate
+  /// @brief LOGI などの 1 行分の出力を溜め、破棄される時にまとめて出力する
+  class log_intermediate
   {
-    stringstream buffer;
+    std::ostringstream buffer;
+    const char* const prefix;
+    const char* const suffix;
+    const char* const source;
+    const std::size_t line;
+    const char* const function;
     
-    const char* prefix;
-    const char* suffix;
+    static constexpr auto reset  = "\x1b[0m";
+    static constexpr auto green  = "\x1b[32m";
+    static constexpr auto yellow = "\x1b[33m";
+    static constexpr auto red    = "\x1b[31m";
     
-    const char* source;
-    const size_t line;
-    const char* function;
-    
-    static constexpr auto prefix_i = "";
-    static constexpr auto prefix_d = "\x1b[32m";
-    static constexpr auto prefix_w = "\x1b[33m";
-    static constexpr auto prefix_e = "\x1b[31m";
-    
-    static constexpr auto suffix_i = "";
-    static constexpr auto suffix_d = "\x1b[0m";
-    static constexpr auto suffix_w = "\x1b[0m";
-    static constexpr auto suffix_e = "\x1b[0m";
-    
-    static constexpr auto log_time_width = 16;
-    
-    log_intermediate( log_intermediate&& a )
-      : buffer( std::move( a.buffer ) )
-      , prefix( a.prefix )
-      , suffix( a.suffix )
-      , source( a.source )
-      , line( a.line )
-      , function( a.function )
-    { }
-    
-    log_intermediate( const char* p, const char* s, const char* source_, const size_t line_, const char* function_ )
+    log_intermediate( const char* p, const char* s, const char* source_, const std::size_t line_, const char* function_ )
       : prefix( p )
       , suffix( s )
       , source( source_ )
@@ -191,54 +138,38 @@ namespace usagi::log::easy_logger
       , function( function_ )
     { }
     
-    static auto make_info ( const char* s, const size_t l, const char* f ) { return log_intermediate( prefix_i, suffix_i, s, l, f ); }
-    static auto make_debug( const char* s, const size_t l, const char* f ) { return log_intermediate( prefix_d, suffix_d, s, l, f ); }
-    static auto make_warn ( const char* s, const size_t l, const char* f ) { return log_intermediate( prefix_w, suffix_w, s, l, f ); }
-    static auto make_error( const char* s, const size_t l, const char* f ) { return log_intermediate( prefix_e, suffix_e, s, l, f ); }
+  public:
+    
+    log_intermediate( const log_intermediate& ) = delete;
+    auto operator=( const log_intermediate& ) -> log_intermediate& = delete;
+    
+    static auto make_info ( const char* s, const std::size_t l, const char* f ) { return log_intermediate( ""    , ""   , s, l, f ); }
+    static auto make_debug( const char* s, const std::size_t l, const char* f ) { return log_intermediate( green , reset, s, l, f ); }
+    static auto make_warn ( const char* s, const std::size_t l, const char* f ) { return log_intermediate( yellow, reset, s, l, f ); }
+    static auto make_error( const char* s, const std::size_t l, const char* f ) { return log_intermediate( red   , reset, s, l, f ); }
     
     template < typename T >
-    decltype( auto ) operator<<( const T& in ) noexcept
-    {
-      try
-      { return buffer << in; }
-      catch ( const exception& e )
-      { return buffer << "<<<<<exception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << " what=" << e.what() << ">>>>>"; }
-      catch ( ... )
-      { return buffer << "<<<<<exception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << " unknown>>>>>"; }
-    }
+    auto operator<<( const T& in )
+      -> std::ostream&
+    { return buffer << in; }
     
     ~log_intermediate() noexcept
     {
       try
       {
-        // multi thread でも分断されないように一旦バッファーにまとめる
-        stringstream s;
-        s << prefix
-          << "[ " << setw( log_time_width )
-          << setprecision( 9 )
-          << fixed
-#ifdef USE_USAGI_LOG_EASY_LOGGER_BOOST_CPU_TIMER
-          << static_cast< long double >( global_timer.elapsed().wall ) * 1.0e-9
-#else
-          << duration_cast< duration< long double > >( USAGI_LOG_EASY_LOGGER_CLOCK_TYPE::now() - global_start_time ).count()
-#endif
-          << " ]"
-             "\t"
-          << buffer.str()
-          << "\t"
-          << source << '\t' << line << '\t' << function
-          << suffix
-          << endl
+        const std::chrono::duration< double > elapsed = USAGI_LOG_EASY_LOGGER_CLOCK_TYPE::now() - global_start_time;
+        std::osyncstream( USAGI_LOG_EASY_LOGGER_OUT )
+          << std::format( "{}[ {:16.9f} ]\t{}\t{}\t{}\t{}{}\n", prefix, elapsed.count(), buffer.view(), source, line, function, suffix )
+          << USAGI_LOG_EASY_LOGGER_FLUSH
           ;
-        USAGI_LOG_EASY_LOGGER_OUT << s.str() << USAGI_LOG_EASY_LOGGER_FLUSH;
       }
-      catch ( const exception& e )
-      { cerr << "\n\n<<<<<\nexception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << "\nwhat=" << e.what() << "\n>>>>>\n\n"; }
+      // ログの失敗で本体を止めない
+      catch ( const std::exception& e )
+      { std::cerr << "\n\n<<<<<\nexception on " << std::source_location::current().function_name() << "\nwhat=" << e.what() << "\n>>>>>\n\n"; }
       catch ( ... )
-      { cerr << "\n\n<<<<<\nexception on " << USAGI_LOG_EASY_LOGGER_PRETTY_FUNCTION << "\nunknown\n>>>>>\n\n"; }
+      { std::cerr << "\n\n<<<<<\nexception on " << std::source_location::current().function_name() << "\nunknown\n>>>>>\n\n"; }
     }
   };
-
+  
 #endif
-
 }

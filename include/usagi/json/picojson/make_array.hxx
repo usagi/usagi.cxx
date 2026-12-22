@@ -2,43 +2,23 @@
 
 #include "make_value.hxx"
 
+#include <utility>
+
 namespace usagi::json::picojson
 {
-  namespace detail
-  {
-    template < typename T >
-    static inline decltype( auto ) emplace_back
-    ( array_type& a, const T& v )
-    {
-      a.emplace_back( make_value( v ) );
-      return a;
-    }
-    
-    static inline decltype( auto ) make_array_internal( array_type& a )
-    {
-      return a;
-    }
-    
-    template < typename HEAD, typename ... TAIL >
-    static inline decltype( auto ) make_array_internal
-    ( array_type& a, const HEAD& v, const TAIL& ... vs )
-    {
-      return make_array_internal( emplace_back( a, v ), vs ... );
-    }
-  }
-  
+  /// @brief make_array( 1, "a", true ) -> [1,"a",true]
   template < typename ... TS >
-  static inline auto make_array
-  ( const TS& ... vs )
+  auto make_array( TS&& ... vs )
+    -> array_type
   {
     array_type a;
-    return detail::make_array_internal( a, vs ... );
+    a.reserve( sizeof ... ( TS ) );
+    ( a.push_back( make_value( std::forward< TS >( vs ) ) ), ... );
+    return a;
   }
   
   template < typename ... TS >
-  static inline auto make_array_value
-  ( const TS& ... vs )
-  {
-    return value_type( make_array( vs ... ) );
-  }
+  auto make_array_value( TS&& ... vs )
+    -> value_type
+  { return value_type( make_array( std::forward< TS >( vs ) ... ) ); }
 }

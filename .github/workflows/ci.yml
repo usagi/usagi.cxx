@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: GCC 15, os: ubuntu-26.04, cxx: g++-15 }
+          - { name: Clang 21, os: ubuntu-26.04, cxx: clang++-21 }
+          - { name: Visual Studio 2022, os: windows-2022 }
+          - { name: Visual Studio 2026, os: windows-2025 }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        shell: bash
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSAGI_BUILD_INTEGRATION_TESTS=ON -DUSAGI_BUILD_EXAMPLES=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error

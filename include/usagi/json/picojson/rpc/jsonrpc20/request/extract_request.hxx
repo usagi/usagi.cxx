@@ -1,12 +1,8 @@
 #pragma once
 
 #include "../../../type.hxx"
-#include "../../../make_object.hxx"
-
-#include "../error_code_type.hxx"
-#include "../constant.hxx"
+#include "../exception_type.hxx"
 #include "../is_jsonrpc20.hxx"
-
 #include "get_method.hxx"
 #include "get_params.hxx"
 
@@ -14,21 +10,13 @@
 
 namespace usagi::json::picojson::rpc::jsonrpc20
 {
-  
-  /// @return tie( method:string_type, params:value_type )
-  static inline auto extract_request
-  ( const value_type& request
-  )
+  /// @return ( method, params )
+  /// @exception exception_type ( invalid_request )
+  inline auto extract_request( const value_type& request )
+    -> std::tuple< string_type, value_type >
   {
-    const auto& o = request.get< object_type >();
-    
-    if ( not is_jsonrpc20( o ) )
+    if ( not is_jsonrpc20( request ) )
       throw exception_type( error_code_type::invalid_request );
-    
-    return std::make_tuple
-    ( get_method( o )
-    , get_params( o )
-    );
+    return { get_method( request ), get_params( request ) };
   }
-  
 }

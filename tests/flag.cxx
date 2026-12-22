@@ -15,6 +15,8 @@ auto main() -> int
   usagi::flag::wrapper< modern > o;
   o + modern::a + modern::b - modern::a;
   CHECK( o.value == modern::b );
+  CHECK( o.has( modern::b ) );
+  CHECK( not o.has( modern::a ) );
   CHECK_EQ( o.to_string(), std::string( "00000010" ) );
 
   usagi::flag::wrapper< legacy > p;

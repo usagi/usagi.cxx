@@ -1,60 +1,79 @@
+/// @file
+/// @brief パーセントエンコーディング ( RFC 3986 )
 #pragma once
 
+#include <cstddef>
+#include <expected>
+#include <stdexcept>
 #include <string>
-#include <locale>
-#include <sstream>
-#include <iomanip>
+#include <string_view>
 
-namespace usagi
+namespace usagi::url_encode
 {
-  namespace url_encode
+  /// @brief 復号できなかった '%' の位置
+  struct decode_error
   {
-    /// @reference http://stackoverflow.com/a/17708801/1211392
-    template < typename T = std::string >
-    static inline auto encode( const T& in )
-      -> T
-    {
-      using value_type = typename T::value_type;
-      
-      // ロケールや char の符号の有無に左右されないように、ASCII の範囲だけを見る
-      const auto is_alphabet_or_digit = []( const value_type c )
+    std::size_t position;
+    constexpr auto operator==( const decode_error& ) const noexcept -> bool = default;
+  };
+  
+  /// @brief 非予約文字 ( 英数字と "-_.~" ) 以外のバイトを "%XX" にする
+  constexpr auto encode( const std::string_view in )
+    -> std::string
+  {
+    constexpr std::string_view hex = "0123456789ABCDEF";
+    std::string out;
+    out.reserve( in.size() );
+    for ( const auto c : in )
+      if ( ( c >= '0' and c <= '9' ) or ( c >= 'A' and c <= 'Z' ) or ( c >= 'a' and c <= 'z' ) or c == '-' or c == '_' or c == '.' or c == '~' )
+        out.push_back( c );
+      else
       {
-        return ( c >= value_type( '0' ) and c <= value_type( '9' ) )
-            or ( c >= value_type( 'A' ) and c <= value_type( 'Z' ) )
-            or ( c >= value_type( 'a' ) and c <= value_type( 'z' ) )
-            ;
-      };
-      
-      std::basic_ostringstream< value_type > escaped;
-      escaped.imbue( std::locale::classic() );
-      escaped.fill( value_type( '0' ) );
-      escaped << std::hex;
-      
-      for ( const auto c : in )
-      {
-        if
-        (    is_alphabet_or_digit( c )
-          or c == value_type( '-' )
-          or c == value_type( '_' )
-          or c == value_type( '.' )
-          or c == value_type( '~' )
-        )
-        {
-          escaped << c;
-          continue;
-        }
-        
-        escaped
-          << std::uppercase
-          << value_type( '%' )
-          << std::setw( 2 )
-          << static_cast< int >( *reinterpret_cast< const unsigned char* >( &c ) )
-          << std::nouppercase
-          ;
+        const auto b = static_cast< unsigned char >( c );
+        out.push_back( '%' );
+        out.push_back( hex[ b >> 4 ] );
+        out.push_back( hex[ b & 0x0F ] );
       }
-      
-      return escaped.str();
+    return out;
+  }
+  
+  /// @note '+' は空白にせず、そのまま残す
+  constexpr auto try_decode( const std::string_view in )
+    -> std::expected< std::string, decode_error >
+  {
+    constexpr auto to_number = []( const char c )
+    {
+      return c >= '0' and c <= '9' ? c - '0'
+           : c >= 'A' and c <= 'F' ? c - 'A' + 10
+           : c >= 'a' and c <= 'f' ? c - 'a' + 10
+           : -1
+           ;
+    };
+    std::string out;
+    out.reserve( in.size() );
+    for ( std::size_t n = 0; n < in.size(); ++n )
+    {
+      if ( in[ n ] != '%' )
+      {
+        out.push_back( in[ n ] );
+        continue;
+      }
+      const auto high = in.size() - n > 2 ? to_number( in[ n + 1 ] ) : -1;
+      const auto low  = in.size() - n > 2 ? to_number( in[ n + 2 ] ) : -1;
+      if ( high < 0 or low < 0 )
+        return std::unexpected( decode_error{ n } );
+      out.push_back( static_cast< char >( static_cast< unsigned char >( high * 16 + low ) ) );
+      n += 2;
     }
-    
+    return out;
+  }
+  
+  /// @exception std::invalid_argument 復号できない
+  constexpr auto decode( const std::string_view in )
+    -> std::string
+  {
+    if ( auto r = try_decode( in ) )
+      return *std::move( r );
+    throw std::invalid_argument( "usagi::url_encode::decode: invalid input" );
   }
 }

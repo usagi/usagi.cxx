@@ -1,6 +1,9 @@
+/// @file
+/// @brief picojson の型の別名
 #pragma once
 
 #include <picojson.h>
+
 #include <string>
 
 namespace usagi::json::picojson

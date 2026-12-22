@@ -1,24 +1,16 @@
 #pragma once
 
-namespace usagi
+#include <ranges>
+
+namespace usagi::iterator
 {
-  namespace iterator
-  {
-    template< typename ITERATOR >
-    struct range_object_type
-    {
-      const ITERATOR a, b;
-      auto begin() const { return a; }
-      auto end() const { return b; }
-    };
-    
-    template< typename ITERATOR >
-    static auto make_range_object( const ITERATOR& a, const ITERATOR& b )
-    { return range_object_type< ITERATOR >{ a, b }; }
-    
-    template< typename ITERATABLE >
-    static auto make_range_object( const ITERATABLE& in )
-    { return make_range_object( in.cbegin(), in.cend() ); }
-    
-  } 
+  /// @brief イテレーターの組を range-based for で使えるようにする
+  template < typename ITERATOR >
+  constexpr auto make_range_object( const ITERATOR& a, const ITERATOR& b )
+  { return std::ranges::subrange( a, b ); }
+  
+  /// @attention in は結果より長く存在すること
+  template < typename ITERATABLE >
+  constexpr auto make_range_object( const ITERATABLE& in )
+  { return make_range_object( in.cbegin(), in.cend() ); }
 }

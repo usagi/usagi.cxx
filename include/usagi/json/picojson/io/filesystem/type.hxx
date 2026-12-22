@@ -1,10 +1,8 @@
 #pragma once
 
-#include "type.hxx"
-
-#include <boost/filesystem/path.hpp>
+#include <filesystem>
 
 namespace usagi::json::picojson::io::filesystem
 {
-  using path_type = boost::filesystem::path;
+  using path_type = ::std::filesystem::path;
 }

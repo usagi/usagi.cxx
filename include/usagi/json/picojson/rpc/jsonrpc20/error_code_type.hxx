@@ -118,7 +118,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
   , server_error_99   = -32099
   };
   
-  static inline auto to_number( const error_code_type e )
+  inline auto to_number( const error_code_type e )
     -> number_type
   {
     return
@@ -134,7 +134,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto to_string( const error_code_type e )
+  inline auto to_string( const error_code_type e )
     -> std::string
   {
     switch ( e )
@@ -150,7 +150,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       case error_code_type::internal_error:
         return "Internal error";
       default:
-        if ( e >= error_code_type::server_error_00 and e <= error_code_type::server_error_99 )
+        if ( e <= error_code_type::server_error_00 and e >= error_code_type::server_error_99 )
           return "Server error ( " + std::to_string( static_cast< std::underlying_type_t< error_code_type > >( e )  ) + " )";
      }
     

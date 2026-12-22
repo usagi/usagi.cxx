@@ -31,7 +31,7 @@ namespace usagi
     }
     
     template < typename T >
-    inline static auto to_time_t( const T& t )
+    inline auto to_time_t( const T& t )
       -> std::time_t
     {
       using namespace std::chrono;

@@ -10,7 +10,7 @@
 namespace usagi::json::picojson::rpc::jsonrpc20
 {
   
-  static inline auto make_result
+  inline auto make_result
   ( const value_type& result  = value_type()
   , const value_type& id      = value_type()
   ) -> value_type
@@ -23,7 +23,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto make_result_from_request
+  inline auto make_result_from_request
   ( const value_type& request
   , const value_type& result  = value_type()
   ) -> value_type

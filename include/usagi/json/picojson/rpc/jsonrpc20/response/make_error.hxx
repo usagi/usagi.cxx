@@ -11,7 +11,7 @@
 namespace usagi::json::picojson::rpc::jsonrpc20
 {
   
-  static inline auto make_error
+  inline auto make_error
   ( const value_type& error = value_type()
   , const value_type& id    = value_type()
   ) -> value_type
@@ -24,7 +24,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto make_error_from_request
+  inline auto make_error_from_request
   ( const value_type& request
   , const value_type& error   = value_type()
   ) -> value_type
@@ -36,7 +36,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto make_error
+  inline auto make_error
   ( const error_code_type&  error_code
   , const std::string&      error_message = ""
   , const value_type&       data          = value_type()
@@ -56,7 +56,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto make_error_from_request
+  inline auto make_error_from_request
   ( const value_type& request
   , const error_code_type&  error_code
   , const std::string&      error_message = ""
@@ -72,7 +72,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto make_error
+  inline auto make_error
   ( const exception_type& e
   , const value_type&     id = value_type()
   ) -> value_type
@@ -86,7 +86,7 @@ namespace usagi::json::picojson::rpc::jsonrpc20
       );
   }
   
-  static inline auto make_error_from_request
+  inline auto make_error_from_request
   ( const value_type& request
   , const exception_type& e
   ) -> value_type
